@@ -598,6 +598,27 @@ export default {
     })
 
     // ============================================
+    // USER EMPRESA
+    // ============================================
+    const empresaId = ref(null)
+
+    const fetchEmpresaId = async () => {
+      try {
+        const COLLECTION_ID = '2a7ebac6-154a-4af7-8337-411e42e6a35c'
+        await wwLib.wwCollection.fetchCollection(COLLECTION_ID)
+        const collections = wwLib.$store?.getters?.['data/getCollections']
+        const empresa = collections?.[COLLECTION_ID]?.data?.[0]?.empresa
+        if (empresa) {
+          empresaId.value = empresa
+        }
+      } catch (err) {
+        /* wwEditor:start */
+        console.error('[EmailSetup] Failed to fetch empresa_id:', err)
+        /* wwEditor:end */
+      }
+    }
+
+    // ============================================
     // UI STATE
     // ============================================
     const showAddDomainModal = ref(false)
@@ -860,14 +881,6 @@ export default {
         const supabase = getSupabaseInstance()
         const fullEmail = `${senderForm.value.emailPrefix.trim()}@${identity.domain}`
 
-        /* wwEditor:start */
-        console.log('[EmailSetup] Saving sender config:', {
-          identity_id: identity.id,
-          from_email: fullEmail,
-          from_name: senderForm.value.fromName,
-          reply_to: senderForm.value.replyTo
-        })
-        /* wwEditor:end */
 
         const { data, error } = await supabase
           .from('email_identities')
@@ -882,10 +895,6 @@ export default {
           .single()
 
         if (error) throw error
-
-        /* wwEditor:start */
-        console.log('[EmailSetup] Sender config saved:', data)
-        /* wwEditor:end */
 
         showSuccess('Configuracao do remetente salva com sucesso!')
 
@@ -986,6 +995,11 @@ export default {
     const handleAddDomain = async () => {
       if (!newDomain.value?.trim()) return
 
+      if (!empresaId.value) {
+        showError('Empresa nao identificada. Recarregue a pagina.')
+        return
+      }
+
       loadingStates.value.addDomain = true
       errorMessage.value = ''
 
@@ -993,19 +1007,11 @@ export default {
         const client = getSupabaseClient()
         const domain = newDomain.value.trim().toLowerCase()
 
-        /* wwEditor:start */
-        console.log('[EmailSetup] Adding domain:', domain)
-        /* wwEditor:end */
-
         const { data, error } = await client.functions.invoke('ses-setup-domain', {
-          body: { domain, empresa_id: 1001 }
+          body: { domain, empresa_id: empresaId.value }
         })
 
         if (error) throw error
-
-        /* wwEditor:start */
-        console.log('[EmailSetup] Domain added response:', data)
-        /* wwEditor:end */
 
         // Close modal
         closeAddDomainModal()
@@ -1070,10 +1076,6 @@ export default {
 
         if (error) throw error
 
-        /* wwEditor:start */
-        console.log('[EmailSetup] DNS records response:', data)
-        /* wwEditor:end */
-
         dnsRecords.value = data?.dns_records || []
 
       } catch (err) {
@@ -1098,19 +1100,12 @@ export default {
       try {
         const client = getSupabaseClient()
 
-        /* wwEditor:start */
-        console.log('[EmailSetup] Verifying domain:', identity.domain)
-        /* wwEditor:end */
 
         const { data, error } = await client.functions.invoke('ses-verify-domain', {
           body: { identity_id: identity.id }
         })
 
         if (error) throw error
-
-        /* wwEditor:start */
-        console.log('[EmailSetup] Verify response:', data)
-        /* wwEditor:end */
 
         if (data?.status === 'verified') {
           showSuccess('Dominio verificado com sucesso!')
@@ -1156,11 +1151,9 @@ export default {
     // ============================================
     // LIFECYCLE & WATCHERS
     // ============================================
-    onMounted(() => {
-      /* wwEditor:start */
-      console.log('[EmailSetup] Component mounted')
-      console.log('[EmailSetup] Identities:', identities.value)
-      /* wwEditor:end */
+    onMounted(async () => {
+      // Fetch empresa_id from user collection
+      await fetchEmpresaId()
 
       // Populate sender form if identity exists
       if (currentIdentity.value) {
