@@ -1071,7 +1071,7 @@ export default {
         const client = getSupabaseClient()
 
         const { data, error } = await client.functions.invoke('ses-get-dns-records', {
-          body: { identity_id: identity.id }
+          body: { identity_id: identity.id, empresa_id: empresaId.value }
         })
 
         if (error) throw error
@@ -1102,7 +1102,7 @@ export default {
 
 
         const { data, error } = await client.functions.invoke('ses-verify-domain', {
-          body: { identity_id: identity.id }
+          body: { identity_id: identity.id, empresa_id: empresaId.value }
         })
 
         if (error) throw error
